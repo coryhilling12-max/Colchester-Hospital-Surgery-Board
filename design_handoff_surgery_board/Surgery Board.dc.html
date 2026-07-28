@@ -15,8 +15,6 @@
   ::placeholder{color:#9aa8ad}
   button{outline:none}
   button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid #00695a;outline-offset:1px}
-  .hoverop{opacity:.12;transition:opacity .15s}
-  .hoverop:hover{opacity:1}
   .rowhover:hover{background:#f3f6f7}
   .btn-add:hover{background:#d2e8df}
   .btn-primary:hover{background:#00554a}
@@ -347,8 +345,8 @@ const App = {
 
       ${groups.length === 0 ? `<div style="margin-top:${sv(6)};text-align:center;color:#8b979c;font-size:${sv(1.6)};font-weight:600">No surgeries on the board yet</div>` : ''}
 
-      <div class="hoverop" style="position:fixed;bottom:16px;right:16px">
-        <button onclick="App.toAdmin()" style="font-size:13px;font-weight:600;color:#4c5b62;background:#ffffff;border:1px solid #cdd6d9;border-radius:6px;padding:6px 12px;cursor:pointer">Admin view</button>
+      <div style="position:fixed;bottom:16px;right:16px">
+        <button onclick="App.toAdmin()" style="font-size:13px;font-weight:700;color:#00695a;background:#e3f1ec;border:1px solid #bfdcd2;border-radius:6px;padding:8px 16px;cursor:pointer">Edit</button>
       </div>
     </div>`;
   },
