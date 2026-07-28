@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colchester Hospital — Surgery Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef2ef;font-family:'Public Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:#00695a;text-decoration:none}
+  a:hover{color:#004d42;text-decoration:underline}
+  input,select,button,textarea{font-family:inherit}
+  ::placeholder{color:#9aa8ad}
+  button{outline:none}
+  button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid #00695a;outline-offset:1px}
+  .rowhover:hover{background:#f3f6f7}
+  .btn-add:hover{background:#d2e8df}
+  .btn-primary:hover{background:#00554a}
+  .btn-danger:hover{background:#faf0ee}
+  .btn-outline:hover{background:#e3f1ec}
+  .btn-cancel:hover{background:#f3f6f7}
+  .icon-x:hover{color:#9a3423}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const KEY = 'v4p-surgery-board-v1';
+const WARDC = { 'ICU': ['#8a5a12','#fdf0da','#ecd3a4'], 'ISO': ['#9a3423','#faece9','#e5c0b8'] };
+const WARDS = ['ICU','Dog ward','Cat ward','Exotic','ISO'];
+
+function escapeHtml(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function sv(n){ return `calc(${n}vw * var(--s, 1))`; }
+function wardColors(ward){ return WARDC[ward] || ['#4c5b62','#eef2f0','#d7dedb']; }
+function wardChip(ward, fontSize, radius, padY, padX){
+  const [fg,bg,bd] = wardColors(ward);
+  return `<span style="display:inline-block;font-size:${fontSize};font-weight:800;color:${fg};background:${bg};border:1px solid ${bd};border-radius:${radius};padding:${padY} ${padX};white-space:nowrap">${escapeHtml(ward || '—')}</span>`;
+}
+function notesHTML(p, o){
+  if (p.alert && p.notes) {
+    return `<span style="display:inline-block;font-size:${o.alertFont};font-weight:800;color:#8a3a12;background:#fcecda;border:${o.alertBorder} solid #eabf8a;border-radius:${o.alertRadius};padding:${o.alertPadY} ${o.alertPadX}">${escapeHtml(p.notes)}</span>`;
+  }
+  return `<span style="color:${o.plainColor}">${escapeHtml(p.notes || '')}</span>`;
+}
+
+const App = {
+  state: null,
+  timer: null,
+
+  init() {
+    const seed = {
+      date: '2026-07-28',
+      staff: {
+        vets: [
+          { id: 'v1', name: 'Lex' },
+          { id: 'v2', name: 'Gio' },
+          { id: 'v3', name: 'Johan' },
+          { id: 'v4', name: 'Fladia' },
+          { id: 'v5', name: 'Adam' }
+        ],
+        nurses: [
+          { id: 'n1', name: 'Chloe Bennett' },
+          { id: 'n2', name: 'Ryan Foster' },
+          { id: 'n3', name: 'Amara Singh' },
+          { id: 'n4', name: 'Beth Carver' },
+          { id: 'n5', name: 'Owen Marsh' },
+          { id: 'n6', name: 'Nadia Farouk' }
+        ]
+      },
+      vetsIn: ['v1', 'v2', 'v3', 'v4', 'v5'],
+      nursesIn: ['n1', 'n2', 'n3', 'n4', 'n5'],
+      leadNurse: 'n1',
+      patients: [
+        { id: 'p1', vetId: 'v1', name: 'Bella', surname: 'Thompson', breed: 'Labrador Retriever', sex: 'F', weight: '28.4 kg', ward: 'Dog ward', procedure: 'Lap spay', notes: 'pre-op bloods done', alert: false },
+        { id: 'p2', vetId: 'v1', name: 'Milo', surname: 'Hargreaves', breed: 'DSH cat', sex: 'M', weight: '4.2 kg', ward: 'ISO', procedure: 'Dental — extractions', notes: 'FIV+', alert: true },
+        { id: 'p3', vetId: 'v2', name: 'Ruby', surname: 'Osei', breed: 'Cocker Spaniel', sex: 'F', weight: '12.1 kg', ward: 'Dog ward', procedure: 'Lump removal', notes: 'histopath sample', alert: false },
+        { id: 'p4', vetId: 'v2', name: 'Max', surname: 'Callaghan', breed: 'German Shepherd', sex: 'M', weight: '38.0 kg', ward: 'Dog ward', procedure: 'TPLO', notes: 'muzzle', alert: true },
+        { id: 'p5', vetId: 'v3', name: 'Daisy', surname: 'Whitfield', breed: 'Beagle', sex: 'F', weight: '11.3 kg', ward: 'Dog ward', procedure: 'Dental — scale & polish', notes: '', alert: false },
+        { id: 'p6', vetId: 'v3', name: 'Alfie', surname: 'Novak', breed: 'French Bulldog', sex: 'M', weight: '12.8 kg', ward: 'ICU', procedure: 'Castrate', notes: 'brachy — monitor recovery', alert: true },
+        { id: 'p7', vetId: 'v4', name: 'Luna', surname: 'Pemberton', breed: 'DSH cat', sex: 'F', weight: '3.6 kg', ward: 'Cat ward', procedure: 'Lap spay', notes: 'nervous — quiet kennel', alert: false },
+        { id: 'p8', vetId: 'v4', name: 'Rocky', surname: 'Dean', breed: 'Staffordshire Bull Terrier', sex: 'M', weight: '19.6 kg', ward: 'Dog ward', procedure: 'Lump removal', notes: '', alert: false },
+        { id: 'p9', vetId: 'v5', name: 'Poppy', surname: 'Grant', breed: 'Cavalier King Charles', sex: 'F', weight: '8.9 kg', ward: 'Dog ward', procedure: 'Dental — extractions', notes: '', alert: false },
+        { id: 'p10', vetId: 'v5', name: 'Duke', surname: 'Ellison', breed: 'Rottweiler', sex: 'M', weight: '41.2 kg', ward: 'Dog ward', procedure: 'TPLO', notes: 'large breed — two handlers for recovery', alert: true }
+      ]
+    };
+
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (saved) {
+      const seedWard = {}; seed.patients.forEach(p => { seedWard[p.id] = p.ward; });
+      if (saved.patients) saved.patients = saved.patients.map(p => p.ward ? p : Object.assign({}, p, { ward: seedWard[p.id] || 'Dog ward' }));
+      // Only backfill leadNurse for genuinely old saves that never had the field —
+      // an explicit null (user cleared the lead) must not be re-assigned on reload.
+      if (!('leadNurse' in saved) && saved.nursesIn && saved.nursesIn.length) saved.leadNurse = saved.nursesIn[0];
+    }
+
+    this.state = Object.assign({ view: 'admin', modal: null, now: new Date() }, seed, saved || {});
+    this.timer = setInterval(() => {
+      this.state.now = new Date();
+      if (this.state.view === 'display') this.updateClock();
+    }, 30000);
+    this.render();
+  },
+
+  persist() {
+    const { date, staff, vetsIn, nursesIn, leadNurse, patients } = this.state;
+    try { localStorage.setItem(KEY, JSON.stringify({ date, staff, vetsIn, nursesIn, leadNurse, patients })); } catch (e) {}
+  },
+  set(patch) { Object.assign(this.state, patch); this.persist(); this.render(); },
+  uid(p) { return p + Math.random().toString(36).slice(2, 8); },
+  vet(id) { return this.state.staff.vets.find(v => v.id === id); },
+  nurse(id) { return this.state.staff.nurses.find(n => n.id === id); },
+  operatingVets() { return this.state.vetsIn.map(id => this.vet(id)).filter(Boolean); },
+  dateLong() {
+    try {
+      const [y, m, d] = this.state.date.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { return this.state.date; }
+  },
+
+  // ---- actions ----
+  toDisplay() { this.set({ view: 'display' }); },
+  toAdmin() { this.set({ view: 'admin' }); },
+  onDate(e) { this.set({ date: e.target.value }); },
+
+  toggleVet(id, checked) {
+    const s = this.state;
+    if (!checked && s.patients.some(p => p.vetId === id)) {
+      const v = this.vet(id);
+      const ok = confirm((v ? v.name : 'This vet') + ' still has patients on the board today. Unchecking them will hide those patients from the board (they are not deleted) until ' + (v ? v.name : 'they') + ' is checked back in. Continue?');
+      if (!ok) { this.render(); return; }
+    }
+    const next = checked ? s.vetsIn.concat(id) : s.vetsIn.filter(x => x !== id);
+    this.set({ vetsIn: next });
+  },
+  toggleNurse(id, checked) {
+    const s = this.state;
+    const next = checked ? s.nursesIn.concat(id) : s.nursesIn.filter(x => x !== id);
+    const patch = { nursesIn: next };
+    if (!checked && s.leadNurse === id) patch.leadNurse = null;
+    this.set(patch);
+  },
+  setLead(id) { this.set({ leadNurse: id }); },
+  removeStaff(kind, id) {
+    const s = this.state;
+    if (kind === 'vet') {
+      const v = this.vet(id);
+      if (s.patients.some(p => p.vetId === id)) { alert((v ? v.name : 'This vet') + ' still has patients on the board. Move or delete them first.'); return; }
+      if (!confirm('Remove ' + (v ? v.name : 'this vet') + ' from the staff list?')) return;
+      this.set({
+        staff: Object.assign({}, s.staff, { vets: s.staff.vets.filter(x => x.id !== id) }),
+        vetsIn: s.vetsIn.filter(x => x !== id)
+      });
+    } else {
+      const n = this.nurse(id);
+      if (!confirm('Remove ' + (n ? n.name : 'this nurse') + ' from the staff list?')) return;
+      this.set({
+        staff: Object.assign({}, s.staff, { nurses: s.staff.nurses.filter(x => x.id !== id) }),
+        nursesIn: s.nursesIn.filter(x => x !== id),
+        leadNurse: s.leadNurse === id ? null : s.leadNurse
+      });
+    }
+  },
+  addVet() {
+    const el = document.getElementById('newVetInput');
+    const n = (el.value || '').trim();
+    if (!n) return;
+    this.set({ staff: Object.assign({}, this.state.staff, { vets: this.state.staff.vets.concat({ id: this.uid('v'), name: n }) }) });
+    const refocus = document.getElementById('newVetInput'); if (refocus) refocus.focus();
+  },
+  addNurse() {
+    const el = document.getElementById('newNurseInput');
+    const n = (el.value || '').trim();
+    if (!n) return;
+    this.set({ staff: Object.assign({}, this.state.staff, { nurses: this.state.staff.nurses.concat({ id: this.uid('n'), name: n }) }) });
+    const refocus = document.getElementById('newNurseInput'); if (refocus) refocus.focus();
+  },
+  openAdd(vetId) { this.set({ modal: { mode: 'add', vetId, name: '', surname: '', breed: '', sex: 'M', weight: '', ward: 'Dog ward', procedure: '', notes: '', alert: false } }); },
+  openEdit(patientId) {
+    const p = this.state.patients.find(x => x.id === patientId);
+    if (!p) return;
+    this.set({ modal: Object.assign({ mode: 'edit' }, p) });
+  },
+  deletePatient(id) {
+    const p = this.state.patients.find(x => x.id === id);
+    if (!p) return;
+    if (confirm('Remove ' + p.name + ' ' + p.surname + ' from the board?')) this.set({ patients: this.state.patients.filter(x => x.id !== id) });
+  },
+  closeModal() { this.set({ modal: null }); },
+  saveModal() {
+    const mo = this.state.modal;
+    const name = document.getElementById('mName').value.trim();
+    if (!mo || !name) { alert('Patient name is required.'); return; }
+    const rec = {
+      name,
+      surname: document.getElementById('mSurname').value.trim(),
+      breed: document.getElementById('mBreed').value.trim(),
+      sex: document.getElementById('mSex').value,
+      weight: document.getElementById('mWeight').value.trim(),
+      procedure: document.getElementById('mProcedure').value.trim(),
+      notes: document.getElementById('mNotes').value.trim(),
+      alert: document.getElementById('mAlert').checked,
+      ward: document.getElementById('mWard').value,
+      vetId: document.getElementById('mVetId').value
+    };
+    if (mo.mode === 'edit') {
+      this.set({ patients: this.state.patients.map(p => p.id === mo.id ? Object.assign({}, p, rec) : p), modal: null });
+    } else {
+      this.set({ patients: this.state.patients.concat(Object.assign({ id: this.uid('p') }, rec)), modal: null });
+    }
+  },
+  clearBoard() {
+    if (!confirm('Clear the board for a new day? This removes all patients and the roster (staff list is kept).')) return;
+    const today = new Date();
+    const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    this.set({ patients: [], vetsIn: [], nursesIn: [], leadNurse: null, date: iso });
+  },
+
+  // ---- render ----
+  updateClock() {
+    const el = document.getElementById('clockEl');
+    if (el) el.textContent = this.state.now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  },
+  render() {
+    const scrollY = window.scrollY;
+    const root = document.getElementById('root');
+    root.innerHTML = this.state.view === 'display' ? this.displayHTML() : this.adminHTML();
+    if (this.state.view === 'display') {
+      window.scrollTo(0, 0);
+      this.updateClock();
+      this.fitDisplay();
+      this.refitWhenReady();
+    } else {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      window.scrollTo(0, scrollY);
+    }
+    if (this.state.modal) {
+      const el = document.getElementById('mName');
+      if (el) el.focus();
+    }
+  },
+
+  // Shrinks the whole board (via a CSS scale variable applied to every vw
+  // size) so it always fits the TV viewport with no scrollbar, however many
+  // vets/patients are on the board. Iterates because 1px borders and line-
+  // height rounding don't scale linearly with font-size, so one correction
+  // pass isn't always enough on very dense boards.
+  fitDisplay() {
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    const el = document.getElementById('displayRoot');
+    if (!el) return;
+    let factor = 1;
+    el.style.setProperty('--s', factor);
+    const vh = window.innerHeight;
+    for (let i = 0; i < 8; i++) {
+      const natural = el.scrollHeight;
+      if (natural <= vh) break;
+      factor *= vh / natural;
+      if (factor < 0.05) { factor = 0.05; el.style.setProperty('--s', factor); break; }
+      el.style.setProperty('--s', factor);
+    }
+  },
+
+  // fitDisplay() runs against whatever is laid out *right now*, but the logo
+  // image and Public Sans web font both finish loading asynchronously and
+  // can grow the content after that first pass, letting a scrollbar sneak
+  // back in. Re-run once those settle, and once more shortly after as a
+  // safety net for slow TV browsers/network.
+  refitWhenReady() {
+    const rerun = () => { if (this.state.view === 'display') this.fitDisplay(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(rerun);
+    const logo = document.querySelector('#displayRoot img');
+    if (logo && !logo.complete) logo.addEventListener('load', rerun, { once: true });
+    requestAnimationFrame(() => requestAnimationFrame(rerun));
+    setTimeout(rerun, 500);
+  },
+
+  displayHTML() {
+    const s = this.state;
+    const dateLong = this.dateLong();
+    const operating = this.operatingVets();
+    const groups = operating.map(v => ({ v, rows: s.patients.filter(p => p.vetId === v.id) })).filter(g => g.rows.length);
+    const nursesIn = s.nursesIn.map(id => this.nurse(id)).filter(Boolean).map(n => ({ n, lead: s.leadNurse === n.id }));
+    const vetsInText = operating.map(v => v.name).join(' · ') || '—';
+
+    const groupsHTML = groups.map(g => `
+      <div style="margin-top:${sv(2)}">
+        <div style="display:flex;align-items:center;gap:${sv(0.8)}">
+          <div style="width:${sv(0.35)};height:${sv(1.7)};background:#78be20;border-radius:${sv(0.2)}"></div>
+          <div style="font-size:${sv(1.7)};font-weight:800;letter-spacing:-0.01em">${escapeHtml(g.v.name)}</div>
+          <div style="font-size:${sv(1)};font-weight:600;color:#8b979c">${g.rows.length} ${g.rows.length === 1 ? 'patient' : 'patients'}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.05fr 1.05fr 1.25fr 0.45fr 0.65fr 0.8fr 1.7fr 1.55fr;gap:0 ${sv(1.2)};padding:${sv(0.7)} 0 ${sv(0.45)};font-size:${sv(0.85)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#8b979c">
+          <div>Patient</div><div>Surname</div><div>Breed</div><div>Sex</div><div>Weight</div><div>Ward</div><div>Procedure</div><div>Notes</div>
+        </div>
+        ${g.rows.map(p => `
+          <div style="display:grid;grid-template-columns:1.05fr 1.05fr 1.25fr 0.45fr 0.65fr 0.8fr 1.7fr 1.55fr;gap:0 ${sv(1.2)};align-items:center;padding:${sv(0.85)} 0;border-top:1px solid #e4e9eb;font-size:${sv(1.4)}">
+            <div style="font-weight:700">${escapeHtml(p.name)}</div>
+            <div style="font-weight:600;color:#33424a">${escapeHtml(p.surname)}</div>
+            <div style="color:#33424a">${escapeHtml(p.breed)}</div>
+            <div>${p.sex === 'M' ? `<span style="display:inline-block;min-width:${sv(1.9)};text-align:center;font-size:${sv(1.05)};font-weight:800;color:#1d4e79;background:#e6eef6;border:1px solid #c3d5e5;border-radius:${sv(0.35)};padding:${sv(0.18)} ${sv(0.3)};box-sizing:border-box">M</span>` : p.sex === 'F' ? `<span style="display:inline-block;min-width:${sv(1.9)};text-align:center;font-size:${sv(1.05)};font-weight:800;color:#7c3a55;background:#f6e9ee;border:1px solid #e3c6d2;border-radius:${sv(0.35)};padding:${sv(0.18)} ${sv(0.3)};box-sizing:border-box">F</span>` : ''}</div>
+            <div style="font-variant-numeric:tabular-nums;color:#33424a">${escapeHtml(p.weight)}</div>
+            <div>${wardChip(p.ward, sv(1), sv(0.35), sv(0.2), sv(0.5))}</div>
+            <div style="font-weight:600">${escapeHtml(p.procedure)}</div>
+            <div>${notesHTML(p, { alertFont: sv(1.1), alertPadY: sv(0.2), alertPadX: sv(0.7), alertRadius: sv(0.4), alertBorder: '1.5px', plainColor: '#4c5b62' })}</div>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+
+    return `
+    <div id="displayRoot" style="min-height:100vh;background:#fbfcfc;color:#1b2529;padding:${sv(2.4)} ${sv(3.2)};box-sizing:border-box;position:relative">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:${sv(2)}">
+        <div>
+          <img src="vets-for-pets_logo_core-green-and-dark-teal_rgb-1.webp" alt="Vets for Pets" style="height:${sv(2.2)};display:block;margin-bottom:${sv(0.7)}">
+          <div style="font-size:${sv(2.4)};font-weight:800;letter-spacing:-0.015em;line-height:1.1;color:#00463c">Colchester Hospital</div>
+          <div style="font-size:${sv(1.15)};font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#00695a;margin-top:${sv(0.45)}">Surgery Board</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:${sv(1.8)};font-weight:700">${escapeHtml(dateLong)}</div>
+          <div id="clockEl" style="font-size:${sv(1.2)};color:#66757c;font-weight:600;font-variant-numeric:tabular-nums;margin-top:${sv(0.2)}">${escapeHtml(s.now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:${sv(1.8)};border-top:2px solid #dde3e5;border-bottom:2px solid #dde3e5;padding:${sv(1.1)} 0;display:flex;flex-direction:column;gap:${sv(0.8)}">
+        <div style="display:flex;align-items:baseline;gap:${sv(1.4)}">
+          <div style="font-size:${sv(0.95)};font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#66757c;width:${sv(8)};flex:none">Vets in</div>
+          <div style="font-size:${sv(1.55)};font-weight:600;color:#22323a">${escapeHtml(vetsInText)}</div>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:${sv(1.4)}">
+          <div style="font-size:${sv(0.95)};font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#66757c;width:${sv(8)};flex:none">Nurses in</div>
+          <div style="display:flex;flex-wrap:wrap;gap:${sv(0.5)} ${sv(1.5)};align-items:baseline">
+            ${nursesIn.map(x => `
+              <div style="display:flex;align-items:baseline;gap:${sv(0.5)};font-size:${sv(1.55)};font-weight:600;color:#22323a">
+                <span>${escapeHtml(x.n.name)}</span>
+                ${x.lead ? `<span style="font-size:${sv(0.8)};font-weight:800;letter-spacing:0.1em;color:#8a5a12;background:#fdf0da;border:1px solid #ecd3a4;border-radius:${sv(0.3)};padding:${sv(0.12)} ${sv(0.45)};position:relative;top:-0.15vw">LEAD</span>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      ${groupsHTML}
+
+      ${groups.length === 0 ? `<div style="margin-top:${sv(6)};text-align:center;color:#8b979c;font-size:${sv(1.6)};font-weight:600">No surgeries on the board yet</div>` : ''}
+
+      <div style="position:fixed;bottom:16px;right:16px">
+        <button onclick="App.toAdmin()" style="font-size:13px;font-weight:700;color:#00695a;background:#e3f1ec;border:1px solid #bfdcd2;border-radius:6px;padding:8px 16px;cursor:pointer">Edit</button>
+      </div>
+    </div>`;
+  },
+
+  modalHTML() {
+    const s = this.state;
+    const m = s.modal;
+    if (!m) return '';
+    const vetOptions = this.operatingVets();
+    const title = m.mode === 'edit' ? 'Edit patient' : 'Add patient — ' + escapeHtml((this.vet(m.vetId) || {}).name || '');
+    const saveLabel = m.mode === 'edit' ? 'Save changes' : 'Add to board';
+    return `
+    <div style="position:fixed;inset:0;background:rgba(20,32,37,0.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:24px" onclick="App.closeModal()">
+      <div style="background:#ffffff;border-radius:12px;padding:24px 26px;width:560px;max-width:100%;box-shadow:0 18px 50px rgba(15,30,36,0.25)" onclick="event.stopPropagation()">
+        <div style="font-size:16px;font-weight:800;color:#1b2529">${title}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:16px">
+          <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Patient name
+            <input id="mName" value="${escapeHtml(m.name || '')}" placeholder="e.g. Bella" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px"></label>
+          <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Owner surname
+            <input id="mSurname" value="${escapeHtml(m.surname || '')}" placeholder="e.g. Thompson" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px"></label>
+          <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Breed
+            <input id="mBreed" value="${escapeHtml(m.breed || '')}" placeholder="e.g. Labrador Retriever" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px"></label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Sex
+              <select id="mSex" style="font-size:14px;padding:8px 8px;border:1px solid #c6d0d4;border-radius:6px;background:#fff">
+                <option value="M" ${m.sex !== 'F' ? 'selected' : ''}>M</option><option value="F" ${m.sex === 'F' ? 'selected' : ''}>F</option>
+              </select></label>
+            <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Weight
+              <input id="mWeight" value="${escapeHtml(m.weight || '')}" placeholder="12.4 kg" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px;width:100%;box-sizing:border-box"></label>
+          </div>
+          <label style="grid-column:1 / -1;font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Procedure
+            <input id="mProcedure" value="${escapeHtml(m.procedure || '')}" placeholder="e.g. Dental — extractions" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px"></label>
+          <label style="grid-column:1 / -1;font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Notes
+            <input id="mNotes" value="${escapeHtml(m.notes || '')}" placeholder="e.g. pre-op bloods, FIV+, muzzle" style="font-size:14px;padding:8px 10px;border:1px solid #c6d0d4;border-radius:6px"></label>
+          <label style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#8a3a12;cursor:pointer">
+            <input id="mAlert" type="checkbox" ${m.alert ? 'checked' : ''} style="width:15px;height:15px;accent-color:#c96a1e">Show note as an alert flag (FIV+, muzzle, aggressive…)</label>
+          <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Ward
+            <select id="mWard" style="font-size:14px;padding:8px 8px;border:1px solid #c6d0d4;border-radius:6px;background:#fff">
+              ${WARDS.map(w => `<option value="${w}" ${(m.ward || 'Dog ward') === w ? 'selected' : ''}>${w}</option>`).join('')}
+            </select></label>
+          <label style="font-size:12px;font-weight:700;color:#4c5b62;display:flex;flex-direction:column;gap:5px">Vet
+            <select id="mVetId" style="font-size:14px;padding:8px 8px;border:1px solid #c6d0d4;border-radius:6px;background:#fff">
+              ${vetOptions.map(v => `<option value="${v.id}" ${m.vetId === v.id ? 'selected' : ''}>${escapeHtml(v.name)}</option>`).join('')}
+            </select></label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px">
+          <button onclick="App.closeModal()" class="btn-cancel" style="font-size:13px;font-weight:600;color:#4c5b62;background:#fff;border:1px solid #c6d0d4;border-radius:6px;padding:9px 16px;cursor:pointer">Cancel</button>
+          <button onclick="App.saveModal()" class="btn-primary" style="font-size:13px;font-weight:700;color:#fff;background:#00695a;border:none;border-radius:6px;padding:9px 18px;cursor:pointer">${saveLabel}</button>
+        </div>
+      </div>
+    </div>`;
+  },
+
+  adminHTML() {
+    const s = this.state;
+    const operating = this.operatingVets();
+
+    const staffVetsHTML = s.staff.vets.map(v => `
+      <div class="rowhover" style="display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:6px">
+        <input type="checkbox" ${s.vetsIn.includes(v.id) ? 'checked' : ''} onchange="App.toggleVet('${v.id}', this.checked)" style="width:16px;height:16px;accent-color:#00695a;cursor:pointer">
+        <div style="font-size:14px;font-weight:600;color:#22323a;flex:1">${escapeHtml(v.name)}</div>
+        <button class="icon-x" onclick="App.removeStaff('vet','${v.id}')" title="Remove from staff list" style="font-size:12px;color:#9aa8ad;background:none;border:none;cursor:pointer;padding:2px 6px">✕</button>
+      </div>
+    `).join('');
+
+    const staffNursesHTML = s.staff.nurses.map(n => {
+      const checked = s.nursesIn.includes(n.id);
+      return `
+      <div class="rowhover" style="display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:6px">
+        <input type="checkbox" ${checked ? 'checked' : ''} onchange="App.toggleNurse('${n.id}', this.checked)" style="width:16px;height:16px;accent-color:#00695a;cursor:pointer">
+        <div style="font-size:14px;font-weight:600;color:#22323a;flex:1">${escapeHtml(n.name)}</div>
+        ${checked ? `<label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#8a5a12;cursor:pointer">
+          <input type="radio" name="leadnurse" ${s.leadNurse === n.id ? 'checked' : ''} onchange="App.setLead('${n.id}')" style="accent-color:#c98a1e;cursor:pointer">Lead
+        </label>` : ''}
+        <button class="icon-x" onclick="App.removeStaff('nurse','${n.id}')" title="Remove from staff list" style="font-size:12px;color:#9aa8ad;background:none;border:none;cursor:pointer;padding:2px 6px">✕</button>
+      </div>`;
+    }).join('');
+
+    const groupCardsHTML = operating.map(v => {
+      const rows = s.patients.filter(p => p.vetId === v.id);
+      const rowsHTML = rows.map(p => `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr 0.4fr 0.6fr 0.75fr 1.6fr 1.5fr 90px;gap:0 14px;align-items:center;padding:9px 0;border-top:1px solid #e9edef;font-size:13.5px">
+          <div style="font-weight:700;color:#1b2529">${escapeHtml(p.name)}</div>
+          <div style="font-weight:600;color:#33424a">${escapeHtml(p.surname)}</div>
+          <div style="color:#33424a">${escapeHtml(p.breed)}</div>
+          <div style="font-weight:700;color:#4c5b62">${escapeHtml(p.sex)}</div>
+          <div style="font-variant-numeric:tabular-nums;color:#33424a">${escapeHtml(p.weight)}</div>
+          <div>${wardChip(p.ward, '11px', '5px', '2px', '7px')}</div>
+          <div style="font-weight:600;color:#1b2529">${escapeHtml(p.procedure)}</div>
+          <div>${notesHTML(p, { alertFont: '12px', alertPadY: '2px', alertPadX: '8px', alertRadius: '5px', alertBorder: '1px', plainColor: '#4c5b62' })}</div>
+          <div style="display:flex;gap:4px;justify-content:flex-end">
+            <button class="btn-outline" onclick="App.openEdit('${p.id}')" style="font-size:12px;font-weight:600;color:#00695a;background:none;border:1px solid #bfdcd2;border-radius:5px;padding:4px 9px;cursor:pointer">Edit</button>
+            <button class="btn-danger" onclick="App.deletePatient('${p.id}')" style="font-size:12px;font-weight:600;color:#9a3423;background:none;border:none;border-radius:5px;padding:4px 6px;cursor:pointer">✕</button>
+          </div>
+        </div>
+      `).join('');
+      return `
+      <div style="background:#ffffff;border:1px solid #dbe1e3;border-radius:10px;padding:18px 24px 20px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:4px;height:20px;background:#78be20;border-radius:2px"></div>
+          <div style="font-size:16px;font-weight:800;color:#1b2529;flex:1">${escapeHtml(v.name)}</div>
+          <button class="btn-add" onclick="App.openAdd('${v.id}')" style="font-size:13px;font-weight:700;color:#00695a;background:#e3f1ec;border:none;border-radius:6px;padding:7px 14px;cursor:pointer">+ Add patient</button>
+        </div>
+        ${rows.length ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr 0.4fr 0.6fr 0.75fr 1.6fr 1.5fr 90px;gap:0 14px;padding:12px 0 6px;font-size:10.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#8b979c">
+          <div>Patient</div><div>Surname</div><div>Breed</div><div>Sex</div><div>Weight</div><div>Ward</div><div>Procedure</div><div>Notes</div><div></div>
+        </div>
+        ${rowsHTML}` : `<div style="margin-top:12px;padding:14px;border:1.5px dashed #d4dcdf;border-radius:8px;text-align:center;font-size:13px;color:#8b979c">No patients yet — add the first one</div>`}
+      </div>`;
+    }).join('');
+
+    return `
+    <div style="min-height:100vh;padding-bottom:72px">
+      <div style="background:#ffffff;border-bottom:1px solid #dbe1e3;padding:14px 28px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5">
+        <img src="vets-for-pets_logo_core-green-and-dark-teal_rgb-1.webp" alt="Vets for Pets" style="height:22px;display:block">
+        <div style="font-size:16px;font-weight:800;color:#00463c">Colchester Hospital — Surgery Board</div>
+        <span style="font-size:10.5px;font-weight:800;letter-spacing:0.1em;color:#00695a;background:#e3f1ec;border-radius:4px;padding:3px 7px">ADMIN</span>
+        <div style="flex:1"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#4c5b62">Board date
+          <input type="date" value="${s.date}" onchange="App.onDate(event)" style="font-size:13px;padding:6px 8px;border:1px solid #c6d0d4;border-radius:6px;color:#1b2529;background:#fff">
+        </label>
+        <button class="btn-danger" onclick="App.clearBoard()" style="font-size:13px;font-weight:600;color:#9a3423;background:#fff;border:1px solid #dcb9b1;border-radius:6px;padding:8px 14px;cursor:pointer">Clear board…</button>
+        <button class="btn-primary" onclick="App.toDisplay()" style="font-size:13px;font-weight:700;color:#fff;background:#00695a;border:none;border-radius:6px;padding:9px 16px;cursor:pointer">Open display view</button>
+      </div>
+
+      <div style="max-width:1160px;margin:0 auto;padding:24px 28px;display:flex;flex-direction:column;gap:20px">
+
+        <div style="background:#ffffff;border:1px solid #dbe1e3;border-radius:10px;padding:20px 24px">
+          <div style="font-size:13px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#66757c">Who's in today</div>
+          <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:28px;margin-top:14px">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#1b2529;margin-bottom:8px">Vets in</div>
+              <div style="display:flex;flex-direction:column;gap:6px">${staffVetsHTML}</div>
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <input id="newVetInput" placeholder="Add vet to staff list" onkeydown="if(event.key==='Enter')App.addVet()" style="flex:1;font-size:13px;padding:7px 10px;border:1px solid #c6d0d4;border-radius:6px">
+                <button class="btn-add" onclick="App.addVet()" style="font-size:13px;font-weight:600;color:#00695a;background:#e3f1ec;border:none;border-radius:6px;padding:7px 14px;cursor:pointer">Add</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#1b2529;margin-bottom:8px">Nurses in <span style="font-weight:500;color:#8b979c">— tick who's on, mark one as lead</span></div>
+              <div style="display:flex;flex-direction:column;gap:6px">${staffNursesHTML}</div>
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <input id="newNurseInput" placeholder="Add nurse to staff list" onkeydown="if(event.key==='Enter')App.addNurse()" style="flex:1;font-size:13px;padding:7px 10px;border:1px solid #c6d0d4;border-radius:6px">
+                <button class="btn-add" onclick="App.addNurse()" style="font-size:13px;font-weight:600;color:#00695a;background:#e3f1ec;border:none;border-radius:6px;padding:7px 14px;cursor:pointer">Add</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${groupCardsHTML}
+
+        ${operating.length === 0 ? `<div style="background:#ffffff;border:1.5px dashed #d4dcdf;border-radius:10px;padding:32px;text-align:center;font-size:14px;color:#8b979c">Tick the vets who are in today — each gets a section here for their surgeries.</div>` : ''}
+      </div>
+
+      ${this.modalHTML()}
+    </div>`;
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => App.init());
+window.addEventListener('resize', () => { if (App.state && App.state.view === 'display') App.fitDisplay(); });
+</script>
+</body>
+</html>

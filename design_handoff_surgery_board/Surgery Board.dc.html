@@ -56,30 +56,35 @@ const App = {
       date: '2026-07-28',
       staff: {
         vets: [
-          { id: 'v1', name: 'Sarah Okafor' },
-          { id: 'v2', name: 'James Whitmore' },
-          { id: 'v3', name: 'Priya Nair' },
-          { id: 'v4', name: 'Tom Bradley' }
+          { id: 'v1', name: 'Lex' },
+          { id: 'v2', name: 'Gio' },
+          { id: 'v3', name: 'Johan' },
+          { id: 'v4', name: 'Fladia' },
+          { id: 'v5', name: 'Adam' }
         ],
         nurses: [
-          { id: 'n1', name: 'Emma Collins' },
-          { id: 'n2', name: 'Jake Turner' },
-          { id: 'n3', name: 'Sophie Hart' },
-          { id: 'n4', name: 'Megan Price' },
-          { id: 'n5', name: 'Laura Kenny' }
+          { id: 'n1', name: 'Chloe Bennett' },
+          { id: 'n2', name: 'Ryan Foster' },
+          { id: 'n3', name: 'Amara Singh' },
+          { id: 'n4', name: 'Beth Carver' },
+          { id: 'n5', name: 'Owen Marsh' },
+          { id: 'n6', name: 'Nadia Farouk' }
         ]
       },
-      vetsIn: ['v1', 'v2', 'v3', 'v4'],
-      nursesIn: ['n1', 'n2', 'n3', 'n4'],
+      vetsIn: ['v1', 'v2', 'v3', 'v4', 'v5'],
+      nursesIn: ['n1', 'n2', 'n3', 'n4', 'n5'],
       leadNurse: 'n1',
       patients: [
-        { id: 'p1', vetId: 'v1', name: 'Bella', surname: 'Thompson', breed: 'Labrador Retriever', sex: 'F', weight: '28.4 kg', ward: 'Dog ward', procedure: 'Ovariohysterectomy (spay)', notes: 'pre-op bloods done', alert: false },
+        { id: 'p1', vetId: 'v1', name: 'Bella', surname: 'Thompson', breed: 'Labrador Retriever', sex: 'F', weight: '28.4 kg', ward: 'Dog ward', procedure: 'Lap spay', notes: 'pre-op bloods done', alert: false },
         { id: 'p2', vetId: 'v1', name: 'Milo', surname: 'Hargreaves', breed: 'DSH cat', sex: 'M', weight: '4.2 kg', ward: 'ISO', procedure: 'Dental — extractions', notes: 'FIV+', alert: true },
-        { id: 'p3', vetId: 'v1', name: 'Ruby', surname: 'Osei', breed: 'Cocker Spaniel', sex: 'F', weight: '12.1 kg', ward: 'Dog ward', procedure: 'Lump removal — left flank', notes: 'histopath sample', alert: false },
-        { id: 'p4', vetId: 'v2', name: 'Max', surname: 'Callaghan', breed: 'German Shepherd', sex: 'M', weight: '38.0 kg', ward: 'Dog ward', procedure: 'Cruciate repair (TPLO)', notes: 'muzzle', alert: true },
-        { id: 'p5', vetId: 'v2', name: 'Daisy', surname: 'Whitfield', breed: 'Beagle', sex: 'F', weight: '11.3 kg', ward: 'Dog ward', procedure: 'Dental — scale & polish', notes: '', alert: false },
-        { id: 'p6', vetId: 'v3', name: 'Alfie', surname: 'Novak', breed: 'French Bulldog', sex: 'M', weight: '12.8 kg', ward: 'ICU', procedure: 'BOAS assessment + castrate', notes: 'brachy — monitor recovery', alert: true },
-        { id: 'p7', vetId: 'v3', name: 'Luna', surname: 'Pemberton', breed: 'DSH cat', sex: 'F', weight: '3.6 kg', ward: 'Cat ward', procedure: 'Ovariohysterectomy (spay)', notes: 'nervous — quiet kennel', alert: false }
+        { id: 'p3', vetId: 'v2', name: 'Ruby', surname: 'Osei', breed: 'Cocker Spaniel', sex: 'F', weight: '12.1 kg', ward: 'Dog ward', procedure: 'Lump removal', notes: 'histopath sample', alert: false },
+        { id: 'p4', vetId: 'v2', name: 'Max', surname: 'Callaghan', breed: 'German Shepherd', sex: 'M', weight: '38.0 kg', ward: 'Dog ward', procedure: 'TPLO', notes: 'muzzle', alert: true },
+        { id: 'p5', vetId: 'v3', name: 'Daisy', surname: 'Whitfield', breed: 'Beagle', sex: 'F', weight: '11.3 kg', ward: 'Dog ward', procedure: 'Dental — scale & polish', notes: '', alert: false },
+        { id: 'p6', vetId: 'v3', name: 'Alfie', surname: 'Novak', breed: 'French Bulldog', sex: 'M', weight: '12.8 kg', ward: 'ICU', procedure: 'Castrate', notes: 'brachy — monitor recovery', alert: true },
+        { id: 'p7', vetId: 'v4', name: 'Luna', surname: 'Pemberton', breed: 'DSH cat', sex: 'F', weight: '3.6 kg', ward: 'Cat ward', procedure: 'Lap spay', notes: 'nervous — quiet kennel', alert: false },
+        { id: 'p8', vetId: 'v4', name: 'Rocky', surname: 'Dean', breed: 'Staffordshire Bull Terrier', sex: 'M', weight: '19.6 kg', ward: 'Dog ward', procedure: 'Lump removal', notes: '', alert: false },
+        { id: 'p9', vetId: 'v5', name: 'Poppy', surname: 'Grant', breed: 'Cavalier King Charles', sex: 'F', weight: '8.9 kg', ward: 'Dog ward', procedure: 'Dental — extractions', notes: '', alert: false },
+        { id: 'p10', vetId: 'v5', name: 'Duke', surname: 'Ellison', breed: 'Rottweiler', sex: 'M', weight: '41.2 kg', ward: 'Dog ward', procedure: 'TPLO', notes: 'large breed — two handlers for recovery', alert: true }
       ]
     };
 
